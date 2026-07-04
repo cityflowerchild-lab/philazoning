@@ -1,0 +1,206 @@
+<html>
+<head>
+<title>Philadelphia Zoning Map</title>
+
+<script src='https://api.mapbox.com/mapbox-gl-js/v2.2.0/mapbox-gl.js'></script>
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.4.1/jquery.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/handlebars.js/4.0.11/handlebars.min.js"></script>
+<link href='https://api.mapbox.com/mapbox-gl-js/v2.2.0/mapbox-gl.css' rel='stylesheet' />
+<link href="https://www.mapbox.com/base/latest/base.css" rel="stylesheet" />
+<style>
+
+#loader {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+  background-color: rgba(0,0,0,0.33);
+}
+
+body {
+  padding: 0;
+  margin: 0;
+}
+
+h2 {
+  background-color: #EBE7E1;
+  text-align: center;
+  margin: 0;
+  padding: 3px;
+}
+
+#container {
+  width: 100%;
+  height: 100%;
+
+  display: flex;
+  flex-flow: column;
+}
+
+#map {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: auto;
+}
+
+.mapboxgl-popup {
+  max-width: 400px;
+  font: 12px/20px "Helvetica Neue", Arial, Helvetica, sans-serif;
+}
+
+.legend {
+  background-color: #fff;
+  border-radius: 3px;
+  bottom: 30px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  font: 12px/20px "Helvetica Neue", Arial, Helvetica, sans-serif;
+  padding: 10px;
+  position: absolute;
+  right: 10px;
+  z-index: 1;
+  width: 260px;
+}
+
+.legend h3 {
+  margin: 0;
+  text-align: center;
+}
+
+.legend .legend-item {
+  display: block;
+  margin-top: 5px;
+}
+
+.legend-item span {
+  vertical-align: top;
+}
+
+.legend-item .percentage {
+  width: 45px;
+  text-align: right;
+  display: inline-block;
+  font-size: 10px;
+  color: lightgray;
+}
+
+.legend .color-box {
+  width: 20px;
+  height: 20px;
+  display: inline-block;
+  margin-right: 5px;
+  opacity: 0.7;
+}
+
+</style>
+</head>
+<body>
+<div id="container">
+  <h2 id="header">Philadelphia Zoning Map</h2>
+  <div id="map">
+    <div id="loader">
+      <svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" x="0px" y="0px" width="80px" height="80px" viewBox="0 0 40 40" enable-background="new 0 0 40 40" xml:space="preserve">
+        <path opacity="0.2" fill="#000" d="M20.201,5.169c-8.254,0-14.946,6.692-14.946,14.946c0,8.255,6.692,14.946,14.946,14.946
+        s14.946-6.691,14.946-14.946C35.146,11.861,28.455,5.169,20.201,5.169z M20.201,31.749c-6.425,0-11.634-5.208-11.634-11.634
+        c0-6.425,5.209-11.634,11.634-11.634c6.425,0,11.633,5.209,11.633,11.634C31.834,26.541,26.626,31.749,20.201,31.749z" />
+        <path fill="#000" d="M26.013,10.047l1.654-2.866c-2.198-1.272-4.743-2.012-7.466-2.012h0v3.312h0
+        C22.32,8.481,24.301,9.057,26.013,10.047z">
+        <animateTransform attributeType="xml" attributeName="transform" type="rotate" from="0 20 20" to="360 20 20" dur="0.5s" repeatCount="indefinite" />
+        </path>
+      </svg>
+    </div>
+  </div>
+  <div id="legend" class="legend"></div>
+</div>
+
+<!-- templates -->
+<div style="display: none">
+  <div id="legend-template">
+    <h3>Zoning Group</h3>
+    <div id="legend-data"></div>
+  </div>
+
+  <div id="legend-item-template">
+    <div class="legend-item">
+      <span class="percentage">{{ round percentage 1 }}%</span>
+      <span class="color-box" style="background-color: {{ color }}"></span>
+      <span>{{ label }}</span>
+    </div>
+  </div>
+
+  <div id="popup-template">
+    <h4>Zoning Details</h4>
+    <ul class="list-group">
+      <li class="list-group-item">Code: {{ code }}</li>
+      <li class="list-group-item">Full code: {{ long_code }}</li>
+      <li class="list-group-item">Group: {{ zoninggroup }}</li>
+    </ul>
+  </div>
+</div>
+<!-- end templates -->
+
+<script>
+mapboxgl.accessToken = 'YOUR_MAPBOX_ACCESS_TOKEN';
+
+Handlebars.registerHelper('round', function(num, places, options) {
+    var e = Math.pow(10, places);
+    return Math.round(num*e) / e;
+});
+
+var map = new mapboxgl.Map({
+    container: 'map',
+    style: 'mapbox://styles/mapbox/light-v10',
+});
+
+map.on('data', function(e) {
+    if (e.dataType === 'source' && e.sourceId === 'zones-layer') {
+        document.getElementById("loader").style.display = "none";
+    }
+});
+
+map.dragRotate.disable();
+map.touchZoomRotate.disableRotation();
+map.addControl(new mapboxgl.NavigationControl({showCompass: false}));
+
+var legendTemplate = Handlebars.compile(document.getElementById("legend-template").innerHTML);
+var legendItemTemplate = Handlebars.compile(document.getElementById("legend-item-template").innerHTML);
+var popupTemplate = Handlebars.compile(document.getElementById("popup-template").innerHTML);
+
+$.getJSON('generated/philadelphia/key_data.json', function(keyData) {
+  map.setZoom(keyData.zoom);
+  map.setCenter(keyData.center);
+
+  document.getElementById('legend').insertAdjacentHTML('beforeend', legendTemplate({}));
+
+  map.on('load', function () {
+    map.addLayer({
+        'id': 'zones-layer',
+        'type': 'fill',
+        'source': {
+            'type': 'geojson',
+            'data': 'generated/philadelphia/density_map.geojson'
+        },
+        'paint': {
+            'fill-opacity': 0.7,
+            'fill-color': ['get', 'fill']
+        }
+    });
+
+    map.on('click', 'zones-layer', function (e) {
+      var prop = e.features[0].properties;
+      new mapboxgl.Popup()
+          .setLngLat(e.lngLat)
+          .setHTML(popupTemplate(prop))
+          .addTo(map);
+    });
+
+    var legend = document.getElementById('legend-data');
+    keyData.key.forEach(function(data) {
+      legend.insertAdjacentHTML('beforeend', legendItemTemplate(data));
+    });
+  });
+});
+
+</script>
+</body>
+</html>

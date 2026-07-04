@@ -1,0 +1,4 @@
+area==1.1.1
+PyYAML==6.0
+Shapely==1.6.4.post1
+ujson==5.7.0

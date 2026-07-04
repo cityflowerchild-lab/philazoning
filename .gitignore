@@ -1,0 +1,7 @@
+*.swp
+*.pyc
+ENV/
+data/
+lib.egg-info/
+.DS_Store
+generated/
